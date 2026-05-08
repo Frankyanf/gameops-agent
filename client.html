@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GameOps-Agent WebSocket Client</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --panel: #ffffff;
+      --border: #d9e2ec;
+      --text: #1f2933;
+      --muted: #52606d;
+      --accent: #1264a3;
+      --accent-hover: #0f5488;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(180deg, #f7fafc 0%, #eef2f7 100%);
+      color: var(--text);
+    }
+
+    .wrap {
+      max-width: 980px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 30px;
+    }
+
+    p {
+      margin: 0 0 20px;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+
+    .row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    input, button {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+
+    input {
+      background: #fff;
+      color: var(--text);
+    }
+
+    .token {
+      width: 100%;
+    }
+
+    .room {
+      min-width: 220px;
+      flex: 1;
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+
+    #log {
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: #dbeafe;
+      border-radius: 12px;
+      padding: 16px;
+      height: 360px;
+      overflow: auto;
+      white-space: pre-wrap;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .tips {
+      margin-top: 16px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 700px) {
+      .wrap {
+        margin: 20px auto;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      button, input {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <h1>GameOps-Agent WebSocket Debug Client</h1>
+      <p>
+        Register and log in from <code>/docs</code> to get a JWT token.
+        Then create a room, copy the <code>room_id</code>, and use this page
+        to test connection, room join, movement sync, and heartbeat latency.
+      </p>
+
+      <div class="row">
+        <input id="token" class="token" placeholder="JWT token" />
+      </div>
+
+      <div class="row">
+        <input id="room" class="room" placeholder="room_id" />
+        <button onclick="connect()">Connect</button>
+        <button onclick="joinRoom()">Join Room</button>
+        <button onclick="move()">Random Move</button>
+        <button onclick="ping()">Send Ping</button>
+      </div>
+
+      <div id="log"></div>
+
+      <div class="tips">
+        It helps to open <code>/api/ops/metrics</code> and <code>/api/ops/logs</code>
+        in another tab at the same time so you can observe connections, latency,
+        and runtime events together.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let ws = null;
+
+    function log(msg) {
+      const el = document.getElementById("log");
+      el.textContent += msg + "\n";
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function connect() {
+      const token = document.getElementById("token").value.trim();
+      if (!token) {
+        alert("Please enter a JWT token first.");
+        return;
+      }
+
+      ws = new WebSocket(`ws://127.0.0.1:8000/ws/game?token=${token}`);
+      ws.onopen = () => log("connected");
+      ws.onmessage = (ev) => log("recv: " + ev.data);
+      ws.onclose = () => log("closed");
+      ws.onerror = () => log("error");
+    }
+
+    function send(obj) {
+      if (!ws) {
+        alert("No active WebSocket connection.");
+        return;
+      }
+
+      ws.send(JSON.stringify(obj));
+      log("send: " + JSON.stringify(obj));
+    }
+
+    function joinRoom() {
+      const roomId = document.getElementById("room").value.trim();
+      if (!roomId) {
+        alert("Please enter room_id first.");
+        return;
+      }
+
+      send({ type: "join_room", room_id: roomId });
+    }
+
+    function move() {
+      send({ type: "move", x: Math.random() * 100, y: Math.random() * 100 });
+    }
+
+    function ping() {
+      send({ type: "ping", client_ts: Date.now() / 1000 });
+    }
+  </script>
+</body>
+</html>
